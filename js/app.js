@@ -38,7 +38,7 @@ const idbSet = (k, v) => idb('readwrite', s => s.put(v, k));
 const idbDel = k => idb('readwrite', s => s.delete(k));
 
 /* ---------- formatting ---------- */
-const fmtCode = c => `${c.slice(0, 4)}.${c.slice(4, 6)}.${c.slice(6, 8)}.${c.slice(8, 10)}.${c.slice(10, 12)}`;
+const fmtCode = c => c;   // 12 digits exactly, no separators
 const fmtHead = c => `${c.slice(0, 2)}.${c.slice(2, 4)}`;
 function rateInfo(v) {
   if (v == null || v === '') return { t: '—', cls: 'zero', ar: 'غير محدد' };
@@ -93,7 +93,12 @@ function variants(k) {
 function runSearch(q) {
   q = q.trim(); const res = [];
   if (!q) return res;
-  const digits = norm(q).replace(/[\s.\-]/g, '');
+  let digits = norm(q).replace(/[\s.\-]/g, '');
+  if (/^\d{11}$/.test(digits)) {   // Excel drops the leading zero of chapters 01-09: show those matches first, then exact-prefix matches
+    const z = '0' + digits, a = [], b = [];
+    for (let i = 0; i < R.length; i++) { const r = R[i]; if (r[0] !== 'c') continue; if (r[1].startsWith(z)) a.push(i); else if (r[1].startsWith(digits)) b.push(i); }
+    return a.concat(b);
+  }
   if (/^\d+$/.test(digits)) {
     for (let i = 0; i < R.length; i++) { const r = R[i];
       if (r[0] === 'c' ? r[1].startsWith(digits) : r[0] === 'h' && !r[7] && r[1].startsWith(digits)) res.push(i); }
@@ -184,7 +189,7 @@ function openDetail(i, tab = 'hs') {
   document.querySelectorAll('.res').forEach(x => x.classList.toggle('sel', +x.dataset.i === i));
   const r = R[i]; const isH = r[0] === 'h';
   $('#dTitle').innerHTML = isH ? `البند <bdi>${fmtHead(r[1])}</bdi>` : `رمز النظام المنسق – <bdi dir="ltr">${r[1]}</bdi>`;
-  $('#dSub').textContent = isH ? '' : fmtCode(r[1]);
+  $('#dSub').textContent = isH ? '' : 'HS Code ' + r[1].length + ' digits';
   history.replaceState(null, '', '#' + (isH ? 'h=' : 'c=') + r[1]);
   paintTab(); const d = $('#dlg'); if (!d.open) d.showModal();
 }
