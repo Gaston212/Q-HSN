@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>دليل الرموز المنسقة – دولة قطر (HS Code)</title>
+<meta name="description" content="بحث سريع في جدول التعرفة الجمركية الكامل لدولة قطر برموز النظام المنسق HS Code">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%238a1538'/%3E%3Ctext x='50' y='66' font-size='48' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3EHS%3C/text%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<div class="bg"><i></i><i></i><i></i></div>
+
+<header class="topbar glass">
+  <div class="brand">
+    <span class="logo" data-ic="layers"></span>
+    <div><b>دليل الرموز المنسقة</b><small>Qatar HS Code Explorer</small></div>
+  </div>
+  <div class="meta" id="meta"></div>
+  <div class="actions">
+    <button class="icon-btn" id="btnTheme" title="الوضع الفاتح / الداكن" data-ic="moon"></button>
+    <button class="icon-btn" id="btnSettings" title="الإعدادات" data-ic="sliders"></button>
+  </div>
+</header>
+
+<nav class="mobile-tabs glass" id="mTabs">
+  <button data-pane="search" class="on"><span data-ic="search"></span>بحث</button>
+  <button data-pane="table"><span data-ic="table"></span>الجدول الكامل</button>
+</nav>
+
+<main class="layout" data-pane="search">
+  <section class="pane pane-search glass" id="paneSearch">
+    <div class="searchbox">
+      <span class="si" data-ic="search"></span>
+      <input id="q" type="search" autocomplete="off" spellcheck="false" inputmode="search"
+             placeholder="ابحث برمز HS أو بالوصف (عربي / English) …">
+      <button id="qClear" class="icon-btn sm" hidden data-ic="x" title="مسح"></button>
+    </div>
+    <div class="hints" id="hints">
+      <span>أمثلة:</span>
+      <button data-q="902620">902620</button><button data-q="9026.20">9026.20</button>
+      <button data-q="horses">horses</button><button data-q="هواتف">هواتف</button><button data-q="مضخات">مضخات</button>
+    </div>
+    <div class="count" id="count"></div>
+    <div class="results" id="results"></div>
+  </section>
+
+  <section class="pane pane-table glass" id="paneTable">
+    <div class="tbl-head">
+      <div class="th-title"><span data-ic="table"></span><b>الجدول الكامل</b><em id="tblCount"></em></div>
+      <div class="th-tools">
+        <select id="chapterSel" title="انتقال إلى فصل"></select>
+        <button class="btn ghost" id="btnLocate" data-ic="locate" title="العودة إلى الصنف المحدد"><span>الصنف المحدد</span></button>
+      </div>
+    </div>
+    <div class="tbl-cols"><span>الرمز</span><span>الوصف</span><span>الرسم</span></div>
+    <div class="tbl-body" id="tblBody"><div class="spacer" id="spacer"></div><div class="win" id="win"></div></div>
+  </section>
+</main>
+
+<!-- Detail dialog -->
+<dialog id="dlg" class="glass modal">
+  <div class="m-head">
+    <div class="m-title"><span data-ic="info"></span><div><b id="dTitle"></b><small id="dSub"></small></div></div>
+    <div class="m-btns">
+      <button class="btn ghost" id="dCopy" data-ic="copy"><span>نسخ الرمز</span></button>
+      <button class="btn ghost" id="dShow" data-ic="locate"><span>إظهار في الجدول</span></button>
+      <button class="icon-btn" id="dClose" data-ic="x" title="إغلاق"></button>
+    </div>
+  </div>
+  <div class="tabs" id="dTabs">
+    <button data-t="hs" class="on">رمز النظام المنسق</button>
+    <button data-t="gov">الجهات الحكومية</button>
+    <button data-t="ai"><span data-ic="sparkles"></span>شرح بالذكاء الاصطناعي</button>
+  </div>
+  <div class="m-body" id="dBody"></div>
+</dialog>
+
+<!-- Settings dialog -->
+<dialog id="dlgSet" class="glass modal">
+  <div class="m-head">
+    <div class="m-title"><span data-ic="sliders"></span><div><b>الإعدادات</b><small>الذكاء الاصطناعي · تحديث الجدول · الجهات الحكومية</small></div></div>
+    <button class="icon-btn" id="sClose" data-ic="x" title="إغلاق"></button>
+  </div>
+  <div class="m-body" id="sBody"></div>
+</dialog>
+
+<div class="toast" id="toast"></div>
+<noscript><p style="padding:2rem;text-align:center">يتطلب الموقع تفعيل JavaScript.</p></noscript>
+<script type="module" src="js/app.js"></script>
+</body>
+</html>
