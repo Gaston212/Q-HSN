@@ -12,3 +12,13 @@ const d = parseRows(aoa);
 d.meta.source = src.split('/').pop();
 fs.writeFileSync('data/data.json', JSON.stringify(d));
 console.log('OK', d.meta, (fs.statSync('data/data.json').size / 1e6).toFixed(2) + ' MB');
+
+// Government source is kept outside the published data directory.
+if (fs.existsSync('scripts/gov-source.xlsx')) {
+  const { parseGov } = await import('../js/gov.js');
+  const g = XLSX.read(fs.readFileSync('scripts/gov-source.xlsx'), { type: 'buffer' });
+  const a = XLSX.utils.sheet_to_json(g.Sheets[g.SheetNames[0]], { header: 1, raw: true, defval: null });
+  const gov = parseGov(a, 'GOV.xlsx');
+  fs.writeFileSync('data/gov.json', JSON.stringify(gov));
+  console.log('Government records:', gov.meta);
+}

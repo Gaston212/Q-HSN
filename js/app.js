@@ -1,6 +1,7 @@
 import { parseRows, norm } from './parse.js';
+import { parseGov } from './gov.js?v=20261217b';
 import { chapterTitle } from './chapters.js';
-import { PROVIDERS, loadAI, saveAI, currentCfg, explain, md } from './ai.js';
+import { PROVIDERS, loadAI, saveAI, currentCfg, providerKey, explain, classifyItem, md } from './ai.js?v=20261217b';
 
 const $ = (s, r = document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -23,7 +24,7 @@ const toast = (m, ms = 2600) => { const t = $('#toast'); t.textContent = m; t.cl
 
 /* ---------- state ---------- */
 let R = [], META = {}, OWN = [], CTX = [], codeIdx = new Map(), headIdx = new Map();
-let RESTR = [], selected = -1, focusIdx = -1, lastResults = [], shown = 0;
+let GOV = {meta:{source:'',count:0,codes:0},rows:[]}, govIndex = new Map(), govError = '', RESTR = [], selected = -1, focusIdx = -1, lastResults = [], shown = 0;
 const RH = 58, PAGE = 60;
 
 /* ---------- IndexedDB (user-replaced table) ---------- */
@@ -80,6 +81,25 @@ async function loadRestr() {
   try { const u = JSON.parse(localStorage.getItem('hs-restr-user') || '[]'); RESTR = RESTR.concat(u); } catch {}
 }
 
+async function loadGov() {
+  govError = '';
+  try {
+    const local = await idbGet('govDataset');
+    if (local) GOV = local;
+    else {
+      const r = await fetch('data/gov.json?v=20261217b', {cache:'no-cache'});
+      if(!r.ok) throw new Error('تعذر تحميل جدول الجهات الحكومية.');
+      GOV = await r.json();
+    }
+    if (!Array.isArray(GOV.rows) || !GOV.meta) throw new Error('صيغة جدول الجهات غير صالحة.');
+    govIndex = new Map();
+    for (const g of GOV.rows) { if (!govIndex.has(g.code)) govIndex.set(g.code,[]); govIndex.get(g.code).push(g); }
+  } catch(e) { govError = e.message; GOV={meta:{source:'',count:0,codes:0},rows:[]}; govIndex=new Map(); }
+}
+function downloadJSON(data,name){ const a=document.createElement('a');const u=URL.createObjectURL(new Blob([JSON.stringify(data)],{type:'application/json'}));a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000); }
+function ensureXLSX(){ if(window.XLSX)return Promise.resolve();return new Promise((ok,no)=>{ const s=document.createElement('script');s.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';s.onload=ok;s.onerror=()=>no(new Error('تعذر تحميل مكتبة Excel (تحقق من الاتصال)'));document.head.appendChild(s); }); }
+const bilingual=(ar,en)=>`<div class="bilingual"><div class="desc-ar" dir="rtl">${esc(ar)}</div>${en?`<div class="desc-en" dir="ltr" lang="en">${esc(en)}</div>`:''}</div>`;
+
 /* ---------- search ---------- */
 const SYN = { 'هواتف':['هاتف','telephone'],'جوال':['هاتف','telephone'],'موبايل':['هاتف','telephone'],'جوالات':['هاتف'],'سيارات':['سيارة','motor cars'],'حواسيب':['حاسب','computer'],'كمبيوتر':['حاسب','computer'],'laptop':['portable automatic data processing'],'mobile':['telephone','cellular'],'phone':['telephone'],'tv':['television'],'ادوية':['دواء'],'أدوية':['دواء'],'اجهزه':['جهاز'] };
 function variants(k) {
@@ -124,7 +144,7 @@ function resCard(i) {
   const sub = ch.find(p => R[p][0] === 's'); if (sub != null) bc.push(esc(R[sub][3]));
   return `<button class="res${i === selected ? ' sel' : ''}" data-i="${i}">
     <div class="r1"><span class="code ${isH ? 'h' : ''}">${isH ? fmtHead(r[1]) : fmtCode(r[1])}</span>${isH ? '<span class="chip zero">بند رئيسي</span>' : `<span class="chip ${ri.cls}">${ri.t}</span>`}</div>
-    <div class="ar">${esc(r[3])}</div><div class="en">${esc(r[4])}</div>
+    ${bilingual(r[3],r[4])}
     ${bc.length ? `<div class="bc"><span>↳</span><span>${bc.join(' › ')}</span></div>` : ''}</button>`;
 }
 function showResults(reset) {
@@ -202,30 +222,31 @@ function info(i) {
 function paintTab() {
   document.querySelectorAll('#dTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === dTab));
   const B = $('#dBody'); aiAbort?.abort();
-  if (dTab === 'hs') B.innerHTML = tabHS(); else if (dTab === 'gov') B.innerHTML = tabGov(); else tabAI(B);
+  if (dTab === 'hs') B.innerHTML = tabHS(); else if (dTab === 'gov') { B.innerHTML = tabGov(); $('#govUpdate').onclick=openSettings; } else tabAI(B);
 }
 function tabHS() {
   const f = info(dIdx), r = f.r;
   if (r[0] === 'h') {
     return `<div class="fields">
-      <div class="f"><b>رمز النظام المنسق</b><div class="v"><span class="n">${f.chap}</span> - ${esc(f.car)}<div class="en">${esc(f.cen)}</div></div></div>
-      <div class="f"><b>رمز البند الرئيسي</b><div class="v"><span class="n">${f.hcode.slice(2, 4)}</span> - ${esc(r[3])}<div class="en">${esc(r[4])}</div></div></div>
+      <div class="f"><b>رمز النظام المنسق</b><div class="v"><span class="n">${f.chap}</span> - ${esc(f.car)}<div class="en" dir="ltr" lang="en">${esc(f.cen)}</div></div></div>
+      <div class="f"><b>رمز البند الرئيسي</b><div class="v"><span class="n">${f.hcode.slice(2, 4)}</span> - ${esc(r[3])}<div class="en" dir="ltr" lang="en">${esc(r[4])}</div></div></div>
       <div class="f"><b>الحالة</b><div class="v">${r[7] ? 'ملغى' : 'Active'}</div></div></div>`;
   }
   const c = r[1], ri = rateInfo(r[5]); const sub = f.subs[0] != null ? R[f.subs[0]] : null;
   const subTxt = sub ? `${'- '.repeat(Math.max(1, sub[2]))}${esc(sub[3])}` : '';
+  const subEn = sub?.[4] ? `<div class="en" dir="ltr" lang="en">${esc(sub[4])}</div>` : '';
   const H = R[f.hi] || ['', '', 0, '', ''];
   const path = [...f.ch].reverse().map(p => R[p][0] === 'h'
     ? `<li><span class="code h">${fmtHead(R[p][1])}</span> ${esc(R[p][3])}<small>${esc(R[p][4])}</small></li>`
     : `<li style="padding-inline-start:${R[p][2] * 12}px">${'- '.repeat(R[p][2])}${esc(R[p][3])}<small>${esc(R[p][4])}</small></li>`).join('');
   return `<div class="fields">
-    <div class="f full"><b>رمز النظام المنسق</b><div class="v"><span class="n">${f.chap}</span> - ${esc(f.car)}<div class="en">${esc(f.cen)}</div></div></div>
-    <div class="f full"><b>رمز البند الرئيسي</b><div class="v"><span class="n">${f.hcode.slice(2, 4)}</span> - ${esc(H[3])}<div class="en">${esc(H[4])}</div></div></div>
-    <div class="f"><b>رمز البند الفرعي الدولي</b><div class="v"><span class="n">${c.slice(4, 6)}</span> ${subTxt ? '- ' + subTxt : ''}</div></div>
-    <div class="f"><b>رمز البند الفرعي المحلي الأول</b><div class="v"><span class="n">${c.slice(6, 8)}</span> ${subTxt ? '- ' + subTxt : ''}</div></div>
-    <div class="f"><b>رمز البند الفرعي الخليجي</b><div class="v"><span class="n">${c.slice(8, 10)}</span> ${subTxt ? '- ' + subTxt : ''}</div></div>
-    <div class="f"><b>رمز البند الفرعي المحلي الثاني</b><div class="v"><span class="n">${c.slice(10, 12)}</span> - ${esc(r[3])}</div></div>
-    <div class="f full"><b>الوصف</b><div class="v">${esc(r[3])}<div class="en">${esc(r[4])}</div></div></div>
+    <div class="f full"><b>رمز النظام المنسق</b><div class="v"><span class="n">${f.chap}</span> - ${esc(f.car)}<div class="en" dir="ltr" lang="en">${esc(f.cen)}</div></div></div>
+    <div class="f full"><b>رمز البند الرئيسي</b><div class="v"><span class="n">${f.hcode.slice(2, 4)}</span> - ${esc(H[3])}<div class="en" dir="ltr" lang="en">${esc(H[4])}</div></div></div>
+    <div class="f"><b>رمز البند الفرعي الدولي</b><div class="v"><span class="n">${c.slice(4, 6)}</span> ${subTxt ? '- ' + subTxt + subEn : ''}</div></div>
+    <div class="f"><b>رمز البند الفرعي المحلي الأول</b><div class="v"><span class="n">${c.slice(6, 8)}</span> ${subTxt ? '- ' + subTxt + subEn : ''}</div></div>
+    <div class="f"><b>رمز البند الفرعي الخليجي</b><div class="v"><span class="n">${c.slice(8, 10)}</span> ${subTxt ? '- ' + subTxt + subEn : ''}</div></div>
+    <div class="f"><b>رمز البند الفرعي المحلي الثاني</b><div class="v"><span class="n">${c.slice(10, 12)}</span> - ${esc(r[3])}<div class="en" dir="ltr" lang="en">${esc(r[4])}</div></div></div>
+    <div class="f full"><b>الوصف</b><div class="v">${esc(r[3])}<div class="en" dir="ltr" lang="en">${esc(r[4])}</div></div></div>
     <div class="f"><b>الحالة</b><div class="v">Active</div></div>
     <div class="f"><b>نسبة الرسم الجمركي</b><div class="v"><span class="chip ${ri.cls}">${ri.t}</span></div></div>
   </div>
@@ -234,18 +255,21 @@ function tabHS() {
 function tabGov() {
   const r = R[dIdx], code = r[1], ri = rateInfo(r[5]); let h = '';
   if (r[0] === 'c' && (ri.cls === 'ban' || ri.cls === 'sp')) h += `<div class="gov-card"><b>حالة الصنف في الجدول:</b> <span class="chip ${ri.cls}">${ri.t}</span><div class="help">هذا التصنيف مأخوذ من عمود (RATE) في جدول التعرفة، ويعني أن الصنف يخضع لتقييد أو رقابة خاصة.</div></div>`;
-  const m = RESTR.filter(x => code.startsWith(String(x.prefix || '').replace(/\D/g, '')) && x.prefix);
-  if (m.length) h += m.map(x => `<div class="gov-card"><b>${ic('building')} ${esc(x.authority_ar || x.authority_en)}</b>${x.authority_en ? `<div class="help" style="direction:ltr;text-align:left">${esc(x.authority_en)}</div>` : ''}${x.note ? `<div>${esc(x.note)}</div>` : ''}<small class="help">يطابق البادئة ${esc(x.prefix)}</small></div>`).join('');
-  else h += `<div class="note"><b>لا توجد بيانات تفصيلية للجهات الحكومية لهذا الرمز.</b><br>قاعدة بيانات "تقييد السلع الجمركية" (الجهة المختصة لكل رمز) متاحة داخل بوابة الخدمات الإلكترونية للجمارك فقط، ولم أجدها منشورة كجدول كامل على الإنترنت العام. يمكنك التحقق رسمياً من
-    <a href="https://www.ecustoms.gov.qa/qccswui/#/home/inquiries" target="_blank" rel="noopener">بوابة الجمارك – الاستعلامات</a>،
-    أو استيراد ملف CSV للجهات من <b>الإعدادات</b> ليظهر هنا تلقائياً.</div>`;
+  const exact = r[0]==='c' ? (govIndex.get(code)||[]) : [];
+  const flag = v => `<span class="gov-flag ${v==='نعم'?'restricted':v==='لا'?'clear':'unknown'}">${esc(v||'غير محدد')}</span>`;
+  h += `<div class="gov-header"><div><h3>بيانات تفصيلية للجهات الحكومية</h3><p class="help">${esc(GOV.meta.source||'جدول الجهات الحكومية')} · ${GOV.meta.custom?'نسخة محلية':'الجدول الافتراضي'} · مطابقة الرمز الكامل</p></div><button class="btn ghost" id="govUpdate">${ic('upload')} تحديث الجدول</button></div>`;
+  if(govError)h+=`<div class="err">${esc(govError)}</div>`;
+  else if(exact.length)h+=`<div class="gov-summary"><bdi class="code">${esc(code)}</bdi>${bilingual(r[3],r[4])}<small>${exact.length.toLocaleString('en')} سجل للجهات المرتبطة بهذا الرمز</small></div>`+exact.map((g,i)=>`<article class="gov-record"><div class="gov-record-head"><span class="gov-icon">${ic('building')}</span><div><small>جهة القيد ${i+1}</small><h4>${esc(g.authority)}</h4></div><span class="chip zero">${esc(g.status||'غير محدد')}</span></div><div class="gov-record-grid"><div><small>رمز جهة القيد</small><bdi class="code">${esc(g.authorityCode||'—')}</bdi></div><div><small>مقيد استيراد؟</small>${flag(g.imp)}</div><div><small>مقيد تصدير؟</small>${flag(g.exp)}</div></div><div class="gov-original"><small>وصف الرمز في ملف الجهات</small><p>${esc(g.description||'—')}</p></div></article>`).join('');
+  else h += `<div class="note"><b>${r[0]==='h'?'اختر رمزاً جمركياً كاملاً من 12 رقماً.':'لا يوجد سجل مطابق لهذا الرمز في ملف الجهات المحمّل.'}</b><br>عدم وجود سجل لا يعني عدم وجود قيد. تحقق من <a href="https://www.ecustoms.gov.qa/qccswui/#/home/inquiries" target="_blank" rel="noopener">بوابة الجمارك – الاستعلامات</a>.</div>`;
+  const m=RESTR.filter(x=>x.prefix && String(x.prefix).replace(/\D/g,'') && code.startsWith(String(x.prefix).replace(/\D/g,'')));
+  if(m.length)h+=`<h4 class="gov-legacy-title">بيانات إضافية مستوردة سابقاً (مطابقة بادئة)</h4>`+m.map(x=>`<div class="gov-card"><b>${ic('building')} ${esc(x.authority_ar||x.authority_en)}</b>${x.authority_en?`<div class="en" dir="ltr">${esc(x.authority_en)}</div>`:''}${x.note?`<div>${esc(x.note)}</div>`:''}<small class="help">البادئة ${esc(x.prefix)} · ليست مطابقة رسمية كاملة</small></div>`).join('');
   return h;
 }
 const ratePlain = r => { const x = rateInfo(r[5]); return x.ar; };
 async function tabAI(B) {
   const cfg = currentCfg();
-  B.innerHTML = `<div class="ai-bar"><button class="btn primary" id="aiGo">${ic('sparkles')}<span>اشرح هذا الصنف بالذكاء الاصطناعي</span></button>
-    <small>المزوّد: ${esc(PROVIDERS[cfg.id].name)} · <a href="#" id="aiCfg" style="color:var(--accent2)">تغيير</a></small></div><div id="aiOut"></div>`;
+  B.innerHTML = `<div class="ai-bar ai-explain-toolbar"><button class="btn primary" id="aiGo">${ic('sparkles')}<span>اشرح هذا الصنف بالذكاء الاصطناعي</span></button>
+    <small>المزوّد: ${esc(PROVIDERS[cfg.id].name)} · <a href="https://www.google.com/search?q=${encodeURIComponent(R[dIdx][4]+' HS '+R[dIdx][1].slice(0,6))}" target="_blank" rel="noopener noreferrer">بحث عن أمثلة</a> · <a href="#" id="aiCfg" style="color:var(--accent2)">تغيير</a></small></div><div id="aiOut" class="ai-result" aria-live="polite"></div>`;
   $('#aiCfg').onclick = e => { e.preventDefault(); openSettings(); };
   $('#aiGo').onclick = async () => {
     const out = $('#aiOut'), btn = $('#aiGo'); btn.disabled = true;
@@ -256,16 +280,69 @@ async function tabAI(B) {
     aiAbort = new AbortController();
     try {
       const res = await explain(payload, aiAbort.signal);
-      out.innerHTML = `<div class="md">${md(res.text)}</div>` +
+      out.innerHTML = `<div class="ai-result-heading"><div><small>شرح الرمز الجمركي</small><h3>التحليل والأمثلة</h3></div><bdi class="code">${esc(r[1])}</bdi></div><div class="ai-code-card">${bilingual(r[3],r[4])}<div class="help">الرسم في الجدول: ${esc(ratePlain(r))}</div></div><article class="md ai-explanation">${md(res.text)}</article>` +
         (res.sources?.length ? `<div class="srcs"><b>مصادر البحث:</b>${res.sources.slice(0, 8).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join('')}</div>` : '') +
-        `<div class="help">⚠️ شرح توضيحي مولَّد بالذكاء الاصطناعي${res.cached ? ' (من الذاكرة المحلية)' : ''}؛ تحقق من الجهة الجمركية الرسمية قبل أي تخليص.</div>`;
+        `<div class="help">⚠️ شرح توضيحي مولَّد بالذكاء الاصطناعي${res.cached ? ' (من الذاكرة المحلية)' : ''}؛ ${res.cfg.search ? 'البحث المباشر حسب توفر المزوّد؛ تحقق من المصادر.' : 'الأمثلة توضيحية وليست نتائج بحث مباشر.'} تحقق من الجهة الجمركية الرسمية قبل أي تخليص.</div>`;
     } catch (e) {
       if (e.name === 'AbortError') return;
       out.innerHTML = e.message === 'NOKEY'
-        ? `<div class="note">يحتاج المزوّد المختار إلى مفتاح API مجاني. افتح <a href="#" id="goSet">الإعدادات</a> وأضف مفتاحك (Gemini موصى به: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>)، أو اختر Pollinations بدون مفتاح.</div>`
+        ? `<div class="note">يحتاج المزوّد المختار إلى مفتاح API مجاني. افتح <a href="#" id="goSet">الإعدادات</a> وأضف مفتاحك (Gemini موصى به: <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">aistudio.google.com/apikey</a>)، أو اختر Groq من الإعدادات.</div>`
         : `<div class="err"><b>تعذر الحصول على الشرح.</b><br>${esc(e.message)}<br><small>إن كان الخطأ CORS أو 429/403 جرّب مزوّداً آخر من الإعدادات.</small></div>`;
       $('#goSet')?.addEventListener('click', ev => { ev.preventDefault(); openSettings(); });
     } finally { btn.disabled = false; }
+  };
+}
+
+/* ---------- AI item classification (isolated from normal search) ---------- */
+function initClassifier() {
+  const launch = $('#classLaunch'); launch.disabled=false;
+  const dialog=document.createElement('dialog'); dialog.id='dlgClass'; dialog.className='glass modal ai-modal';
+  dialog.innerHTML=`<div class="m-head"><div class="m-title">${ic('brain')}<div><b>تصنيف صنف بالذكاء الاصطناعي</b><small>قطع الغيار والمركبات وغيرها · من جدول قطر الحالي</small></div></div><button class="icon-btn" id="classClose" title="إغلاق">${ic('x')}</button></div>
+    <div class="m-body"><div class="sec ai-form-card"><div class="ai-provider-line">المزوّد: <b id="classProvider"></b> · <a href="#" id="classSettings">تغيير المزوّد</a></div>
+    <div class="form ai-form"><label for="className">اسم الصنف</label><input type="text" id="className" dir="auto" maxlength="200" placeholder="اسم القطعة بالعربية أو الإنجليزية">
+    <label for="classPart">رقم القطعة</label><input type="text" id="classPart" dir="auto" maxlength="100" placeholder="OEM / Part Number">
+    <label for="classBrand">الشركة / المركبة</label><input type="text" id="classBrand" dir="auto" maxlength="100" placeholder="TATA / JAC / XCMG ...">
+    <label for="classDetails">تفاصيل إضافية</label><textarea id="classDetails" rows="3" maxlength="800" dir="auto" placeholder="المادة، الوظيفة، الموديل أو بيانات المركبة"></textarea></div>
+    <div class="row-btns ai-upload"><label class="btn ghost" for="classPhoto">${ic('upload')} رفع صورة الصنف</label><input type="file" id="classPhoto" accept="image/jpeg,image/png,image/webp"><button class="btn ghost" id="classRemove" hidden style="display:none">إزالة الصورة</button></div>
+    <div class="help" id="classPhotoStatus"></div><img id="classPreview" alt="صورة الصنف" hidden style="max-width:100%;max-height:180px;object-fit:contain;margin-top:8px">
+    <div class="help">يمكن إدخال الاسم أو الرقم أو الصورة فقط. إضافة الشركة والمادة والوظيفة تساعد على الدقة. تُرسل البيانات والصورة إلى مزوّد الذكاء الاصطناعي المختار عند التحليل.</div>
+    <div class="row-btns"><button class="btn primary" id="classGo">${ic('sparkles')} تحديد رمز HS</button><button class="btn ghost" id="classWeb">${ic('ext')} بحث عن القطعة في الإنترنت</button></div></div><div id="classOut" class="ai-result" aria-live="polite"></div></div>`;
+  document.body.appendChild(dialog);
+  let image=null, controller=null, uploadId=0;
+  const resetImage=()=>{ ++uploadId; image=null; $('#classPhoto').value=''; $('#classPreview').hidden=true; $('#classPreview').removeAttribute('src'); $('#classRemove').hidden=true; $('#classRemove').style.display='none'; $('#classPhotoStatus').textContent=''; };
+  $('#classLaunch').onclick=()=>{ $('#classProvider').textContent=currentCfg().name; if (!dialog.open) dialog.showModal(); };
+  $('#classClose').onclick=()=>dialog.close();
+  dialog.addEventListener('close',()=>controller?.abort());
+  dialog.addEventListener('click', e=>{if(e.target===dialog)dialog.close();});
+  $('#classSettings').onclick=e=>{e.preventDefault();openSettings();};
+  $('#classRemove').onclick=resetImage;
+  $('#classPhoto').onchange=async e=>{
+    const file=e.target.files[0]; if(!file)return; resetImage(); const id=uploadId;
+    if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>4*1024*1024){$('#classPhotoStatus').textContent='اختر صورة JPG أو PNG أو WebP بحجم لا يتجاوز 4 ميغابايت.';return;}
+    $('#classGo').disabled=true;
+    try { const url=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result);reader.onerror=reject;reader.readAsDataURL(file);});
+      if(id!==uploadId)return; image={mime:file.type,dataUrl:url}; $('#classPreview').src=url; $('#classPreview').hidden=false; $('#classRemove').hidden=false; $('#classRemove').style.display=''; $('#classPhotoStatus').textContent=file.name;
+    }catch{if(id===uploadId)$('#classPhotoStatus').textContent='تعذرت قراءة الصورة.';}finally{if(id===uploadId)$('#classGo').disabled=false;}
+  };
+  const getInput=()=>({name:$('#className').value.trim(),part:$('#classPart').value.trim(),brand:$('#classBrand').value.trim(),details:$('#classDetails').value.trim(),image});
+  $('#classWeb').onclick=()=>{const x=getInput(),q=[x.part?'"'+x.part+'"':'',x.brand,x.name,'OEM catalogue specifications'].filter(Boolean).join(' ');if(!x.name&&!x.part){toast('أدخل اسم القطعة أو رقمها للبحث');return;} window.open('https://www.google.com/search?q='+encodeURIComponent(q),'_blank','noopener,noreferrer');};
+  $('#classGo').onclick=async()=>{
+    const input=getInput(), out=$('#classOut'), btn=$('#classGo');
+    if(!input.name&&!input.part&&!input.image){out.textContent='أدخل اسم الصنف أو رقم القطعة أو ارفع صورة.';return;}
+    if(!R.length){out.textContent='جدول التعرفة لم يُحمّل بعد.';return;}
+    controller?.abort(); const active=new AbortController(); controller=active; btn.disabled=true;
+    out.innerHTML='<div class="ai-bar"><span class="spin"></span> جارٍ تحديد الصنف ومقارنته بجدول قطر…</div>';
+    try {
+      const rows=R, res=await classifyItem(input,rows,active.signal); if(active.signal.aborted)return;
+      if(rows!==R){out.textContent='تغير جدول التعرفة أثناء التحليل؛ أعد المحاولة.';return;}
+      const f=res.facts, sections=[['هوية الصنف',f.identity],['الوظيفة والاستخدام الفعلي',f.function],['المادة والتركيب',f.material],['التحقق الفني ورقم القطعة',f.evidence],['حدود التحقق',f.uncertainty],['لماذا هذا التصنيف؟',res.reason],['لماذا لا تُستخدم البنود الأخرى؟',res.exclusion],['المعلومات المطلوبة للتأكيد',res.missing]];
+      const cards=res.choices.map(c=>`<article class="ai-code-card ${c.primary?'recommended':''}"><div class="ai-code-head"><div><small>${c.primary?'الرمز الجمركي المرجّح':'بديل مشروط'}</small><bdi dir="ltr" class="ai-big-code">${esc(c.code)}</bdi></div><div class="ai-rate"><small>الرسم في الجدول</small><b>${esc(ratePlain(R[c.i]))}</b></div></div>${bilingual(R[c.i][3],R[c.i][4])}<div class="ai-path">${esc(c.path)}</div><div class="row-btns"><button class="btn primary" data-class-code="${esc(c.code)}">عرض الرمز والأمثلة</button><a class="btn ghost" target="_blank" rel="noopener noreferrer" href="https://www.google.com/search?q=${encodeURIComponent(R[c.i][4]+' HS '+c.code.slice(0,6))}">بحث عن أمثلة ↗</a></div></article>`).join('');
+      out.innerHTML=`<div class="ai-result-heading"><div><small>مراجعة التصنيف الجمركي</small><h3>نتيجة التحليل</h3></div><div class="ai-confidence"><small>الثقة التقديرية</small><b>${esc(res.confidence||'منخفض')}</b></div></div>${cards||'<div class="note">لم يتم اختيار رمز موثوق من الجدول. يلزم التحقق من البيانات.</div>'}<div class="ai-section-grid">${sections.filter(x=>x[1]).map(([title,body])=>`<section class="ai-section"><h4>${esc(title)}</h4><p>${esc(body)}</p></section>`).join('')}</div>`+
+      (res.sources.length?`<div class="srcs ai-section"><b>مصادر البحث التي أعادها المزوّد:</b>${res.sources.slice(0,10).map(s=>`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.title)}</a>`).join('')}</div>`:'')+
+      `<div class="help ai-disclaimer">${res.cfg.search?'تم طلب البحث المباشر؛ عدم وجود مصادر لا يعني تحقق الهوية.':'لم يُجرَ بحث مباشر؛ الهوية والمادة غير مؤكدتين ما لم تقدم دليلاً فنياً.'} الرموز المعروضة موجودة في جدول قطر المحمّل، لكن التوصية ليست اعتماداً جمركياً ولا تثبت حداثة التشريعات.</div>`;
+      out.querySelectorAll('[data-class-code]').forEach(b=>b.onclick=()=>{const i=codeIdx.get(b.dataset.classCode);if(i==null)return;dialog.close();focusRow(i,{switchPane:false});openDetail(i,'ai');});
+    } catch(e){if(active.signal.aborted||e.name==='AbortError')return;out.innerHTML=`<div class="err"><b>تعذر التصنيف.</b><br>${esc(e.message==='NOKEY'?'أضف مفتاح المزوّد من الإعدادات.':e.message)}<br><small>عند تجاوز الحصة (429) جرّب مزوداً آخر أو تحقق من حدود حسابك.</small></div>`;}
+    finally{if(controller===active)btn.disabled=false;}
   };
 }
 
@@ -289,20 +366,25 @@ function openSettings() {
       ${META.custom ? `<button class="btn ghost" id="sReset"><span>استرجاع الجدول الافتراضي</span></button>` : ''}</div>
     <div class="help"><b>للتحديث الدائم لكل المستخدمين:</b> في مستودع GitHub استبدل الملف <code>data/source.xlsx</code> بالملف الجديد (Add file ▸ Upload files ▸ Commit). يعيد GitHub Actions بناء الجدول ونشر الموقع تلقائياً خلال دقيقة.</div></div>
   <div class="sec"><h3>${ic('building')} الجهات الحكومية (تقييد السلع)</h3>
-    <div class="help" style="margin:0 0 10px">استورد ملف CSV بالأعمدة: <code>prefix,authority_ar,authority_en,note</code> حيث prefix بادئة الرمز (مثل 3004 أو 850171). تُحفظ على هذا الجهاز وتظهر في تبويب "الجهات الحكومية".</div>
-    <div class="row-btns"><label class="btn ghost" for="fr">${ic('upload')}<span>استيراد CSV</span></label><input id="fr" type="file" accept=".csv,text/csv">
-      <button class="btn ghost" id="sRClear"><span>حذف المستورد (${(JSON.parse(localStorage.getItem('hs-restr-user') || '[]')).length})</span></button></div></div>`;
+    <div class="help" style="margin:0 0 10px">الجدول الحالي: <b>${esc(GOV.meta.source||'غير محمّل')}</b> — ${GOV.meta.count.toLocaleString('en')} سجل · ${GOV.meta.codes.toLocaleString('en')} رمز${GOV.meta.custom?' (مخصص على هذا الجهاز)':' (الافتراضي من GitHub)'}.<br>ارفع ملف Excel بنفس أعمدة GOV.xlsx السبعة لاستبدال الجدول على هذا الجهاز. يتم الاحتفاظ بكل الجهات لكل رمز، دون دمج أو حذف. ${GOV.rows.length?`<br>سجلات بلا رمز مطابق في جدول التعرفة الحالي: ${GOV.rows.filter(g=>!codeIdx.has(g.code)).length.toLocaleString('en')}.`:''}</div>
+    <div class="row-btns"><label class="btn primary" for="fgov">${ic('upload')} رفع ملف Excel جديد</label><input id="fgov" type="file" accept=".xlsx,.xls"><button class="btn ghost" id="govDownload">${ic('download')} تنزيل gov.json</button>${GOV.meta.custom?'<button class="btn ghost" id="govReset">استرجاع الجدول الافتراضي</button>':''}</div>
+    <div class="help"><b>للتحديث الدائم لكل المستخدمين:</b> استبدل <code>scripts/gov-source.xlsx</code> في GitHub بنفس الأعمدة، ثم نفّذ Commit. يعيد نظام النشر إنشاء جدول الجهات تلقائياً.</div>
+    <details class="gov-legacy-settings"><summary>استيراد CSV إضافي (الطريقة السابقة)</summary><div class="help">الأعمدة: <code>prefix,authority_ar,authority_en,note</code>؛ تُعرض منفصلة عن بيانات Excel.</div><div class="row-btns"><label class="btn ghost" for="fr">${ic('upload')} استيراد CSV</label><input id="fr" type="file" accept=".csv,text/csv"><button class="btn ghost" id="sRClear">حذف المستورد سابقاً</button></div></details></div>`;
+  $('#fgov').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{await ensureXLSX();const w=XLSX.read(await f.arrayBuffer(),{type:'array'});const rows=XLSX.utils.sheet_to_json(w.Sheets[w.SheetNames[0]],{header:1,raw:true,defval:null});const d=parseGov(rows,f.name);d.meta.custom=true;await idbSet('govDataset',d);await loadGov();if($('#dlg').open&&dTab==='gov')paintTab();openSettings();toast(`تم تحديث الجهات الحكومية (${d.meta.count.toLocaleString('en')} سجل)`);}catch(err){toast('فشل: '+err.message,6000);}};
+  $('#govDownload').onclick=()=>downloadJSON(GOV,'gov.json');
+  $('#govReset')?.addEventListener('click',async()=>{try{await idbDel('govDataset');await loadGov();if($('#dlg').open&&dTab==='gov')paintTab();openSettings();toast('تم استرجاع الجدول الافتراضي');}catch(e){toast(e.message,5000);}});
   const fill = () => {
     const id = $('#sProv').value, p = PROVIDERS[id], per = (loadAI().cfg || {})[id] || {};
-    $('#sKey').value = per.key || ''; $('#sKey').disabled = !p.key; $('#sModel').value = per.model || p.model || ''; $('#sUrl').value = per.url || p.url || '';
+    $('#sKey').value = providerKey(loadAI(), id); $('#sKey').disabled = !p.key; $('#sModel').value = per.model || p.model || ''; $('#sUrl').value = per.url || p.url || '';
     const custom = id === 'custom'; $('#sUrl').style.display = $('#sUrlL').style.display = custom ? '' : 'none';
-    $('#sHelp').innerHTML = esc(p.note || '') + (p.keyUrl ? ` — <a href="${p.keyUrl}" target="_blank" rel="noopener">احصل على مفتاح مجاني ↗</a>` : '');
+    $('#sHelp').innerHTML = esc(p.note || '') + (p.keyUrl ? ` — <a href="${p.keyUrl}" target="_blank" rel="noopener">${p.search ? 'صفحة مفتاح API ↗' : 'احصل على مفتاح مجاني ↗'}</a>` : '');
   };
   $('#sProv').onchange = fill; fill();
   $('#sSaveAI').onclick = () => {
     const id = $('#sProv').value, st = loadAI(); st.provider = id; st.cfg = st.cfg || {};
     st.cfg[id] = { key: $('#sKey').value.trim(), model: $('#sModel').value.trim(), url: $('#sUrl').value.trim() }; saveAI(st); toast('تم حفظ إعدادات الذكاء الاصطناعي ✓');
     if ($('#dlg').open && dTab === 'ai') paintTab();
+    const a = $('#classProvider'); if (a) a.textContent = currentCfg().name;
   };
   $('#fx').onchange = async e => {
     const f = e.target.files[0]; if (!f) return; toast('جارٍ قراءة الملف…', 8000);
@@ -372,7 +454,8 @@ async function init() {
   window.addEventListener('resize', () => renderWin(true));
   document.addEventListener('keydown', e => { if (e.key === '/' && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) { e.preventDefault(); $('#q').focus(); } });
   $('#results').innerHTML = '<div class="empty"><span class="spin"></span>جارٍ تحميل الجدول…</div>';
-  try { await loadData(); await loadRestr(); } catch (e) { $('#results').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  try { await loadData(); await loadRestr(); await loadGov(); } catch (e) { $('#results').innerHTML = `<div class="err">${esc(e.message)}</div>`; return; }
+  initClassifier();
   onInput(); applyHash(); window.addEventListener('hashchange', applyHash);
   if (location.hash === '' ) $('#q').focus({ preventScroll: true });
   window.__hs = { runSearch: q => runSearch(q), get rows() { return R; } };
