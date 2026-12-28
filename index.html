@@ -1,96 +1,13 @@
 <!doctype html>
-<html lang="ar" dir="rtl" data-theme="dark">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>دليل الرموز المنسقة – دولة قطر (HS Code)</title>
-<meta name="description" content="بحث سريع في جدول التعرفة الجمركية الكامل لدولة قطر برموز النظام المنسق HS Code">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%238a1538'/%3E%3Ctext x='50' y='66' font-size='48' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3EHS%3C/text%3E%3C/svg%3E">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="css/style.css?v=20261217b">
-</head>
+<html lang="ar" dir="rtl" data-theme="light">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>Q-HSN PRO | التعرفة الجمركية القطرية</title><meta name="description" content="منصة استكشاف التعرفة والتصنيف الجمركي في قطر"><meta name="theme-color" content="#801638"><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='24' fill='%23801638'/%3E%3Ctext x='50' y='66' font-size='42' text-anchor='middle' fill='white' font-family='Arial' font-weight='700'%3EHS%3C/text%3E%3C/svg%3E"><link rel="stylesheet" href="css/style.css?v=3.0.0"></head>
 <body>
-<div class="bg"><i></i><i></i><i></i></div>
-
-<header class="topbar glass">
-  <div class="brand">
-    <span class="logo" data-ic="layers"></span>
-    <div><b>دليل الرموز المنسقة</b><small>Qatar HS Code Explorer</small></div>
-  </div>
-  <div class="meta" id="meta"></div>
-  <div class="actions">
-    <button class="icon-btn" id="btnTheme" title="الوضع الفاتح / الداكن" data-ic="moon"></button>
-    <button class="icon-btn" id="btnSettings" title="الإعدادات" data-ic="sliders"></button>
-  </div>
-</header>
-
-<nav class="mobile-tabs glass" id="mTabs">
-  <button data-pane="search" class="on"><span data-ic="search"></span>بحث</button>
-  <button data-pane="table"><span data-ic="table"></span>الجدول الكامل</button>
-</nav>
-
-<main class="layout" data-pane="search">
-  <section class="pane pane-search glass" id="paneSearch">
-    <div class="searchbox">
-      <span class="si" data-ic="search"></span>
-      <input id="q" type="search" autocomplete="off" spellcheck="false" inputmode="search"
-             placeholder="ابحث برمز HS أو بالوصف (عربي / English) …">
-      <button id="qClear" class="icon-btn sm" hidden data-ic="x" title="مسح"></button>
-    </div>
-    <div class="class-launch"><button class="btn primary" id="classLaunch" type="button" disabled data-ic="sparkles">تصنيف صنف بالذكاء الاصطناعي</button><small>ابحث بالصورة أو اسم الصنف أو رقم القطعة</small></div>
-    <div class="hints" id="hints">
-      <span>أمثلة:</span>
-      <button data-q="902620">902620</button><button data-q="9026.20">9026.20</button>
-      <button data-q="horses">horses</button><button data-q="هواتف">هواتف</button><button data-q="مضخات">مضخات</button>
-    </div>
-    <div class="count" id="count"></div>
-    <div class="results" id="results"></div>
-  </section>
-
-  <section class="pane pane-table glass" id="paneTable">
-    <div class="tbl-head">
-      <div class="th-title"><span data-ic="table"></span><b>الجدول الكامل</b><em id="tblCount"></em></div>
-      <div class="th-tools">
-        <select id="chapterSel" title="انتقال إلى فصل"></select>
-        <button class="btn ghost" id="btnLocate" data-ic="locate" title="العودة إلى الصنف المحدد"><span>الصنف المحدد</span></button>
-      </div>
-    </div>
-    <div class="tbl-cols"><span>الرمز</span><span>الوصف</span><span>الرسم</span></div>
-    <div class="tbl-body" id="tblBody"><div class="spacer" id="spacer"></div><div class="win" id="win"></div></div>
-  </section>
-</main>
-
-<!-- Detail dialog -->
-<dialog id="dlg" class="glass modal">
-  <div class="m-head">
-    <div class="m-title"><span data-ic="info"></span><div><b id="dTitle"></b><small id="dSub"></small></div></div>
-    <div class="m-btns">
-      <button class="btn ghost" id="dCopy" data-ic="copy"><span>نسخ الرمز</span></button>
-      <button class="btn ghost" id="dShow" data-ic="locate"><span>إظهار في الجدول</span></button>
-      <button class="icon-btn" id="dClose" data-ic="x" title="إغلاق"></button>
-    </div>
-  </div>
-  <div class="tabs" id="dTabs">
-    <button data-t="hs" class="on">رمز النظام المنسق</button>
-    <button data-t="gov">الجهات الحكومية</button>
-    <button data-t="ai"><span data-ic="sparkles"></span>شرح بالذكاء الاصطناعي</button>
-  </div>
-  <div class="m-body" id="dBody"></div>
-</dialog>
-
-<!-- Settings dialog -->
-<dialog id="dlgSet" class="glass modal">
-  <div class="m-head">
-    <div class="m-title"><span data-ic="sliders"></span><div><b>الإعدادات</b><small>الذكاء الاصطناعي · تحديث الجدول · الجهات الحكومية</small></div></div>
-    <button class="icon-btn" id="sClose" data-ic="x" title="إغلاق"></button>
-  </div>
-  <div class="m-body" id="sBody"></div>
-</dialog>
-
-<div class="toast" id="toast"></div>
-<noscript><p style="padding:2rem;text-align:center">يتطلب الموقع تفعيل JavaScript.</p></noscript>
-<script type="module" src="js/app.js?v=20261217b"></script>
-</body>
-</html>
+<header class="topbar glass"><a class="brand" href="#" aria-label="Q-HSN PRO"><span class="logo">HS</span><span><b>Q-HSN <em>PRO</em></b><small>Qatar Customs Intelligence</small></span></a><div class="top-caption"><strong>التعرفة الجمركية القطرية</strong><small id="meta">جارٍ تحميل البيانات…</small></div><div class="actions"><button id="classLaunch" class="btn primary" data-ic="sparkles" title="تصنيف ذكي" aria-label="تصنيف ذكي">تصنيف ذكي</button><button class="icon-btn" id="btnBulk" data-ic="upload" title="تصنيف جماعي Excel" aria-label="تصنيف جماعي Excel"></button><button class="icon-btn" id="btnRefs" data-ic="folder" title="المراجع القانونية" aria-label="المراجع القانونية"></button><button class="icon-btn" id="btnSaved" data-ic="bookmark" title="المفضلة والسجل" aria-label="المفضلة والسجل"></button><button class="icon-btn" id="btnCompare" data-ic="compare" title="مقارنة الرموز" aria-label="مقارنة الرموز"></button><button class="icon-btn" id="btnTheme" data-ic="moon" title="المظهر" aria-label="المظهر"></button><button class="icon-btn" id="btnSettings" data-ic="sliders" title="الإعدادات" aria-label="الإعدادات"></button></div></header>
+<main class="workspace"><section class="intro"><div><div class="eyebrow">QATAR CUSTOMS TARIFF</div><h1>استكشف التعرفة الجمركية</h1><p>ابحث في الرموز والأوصاف، وتحقق من الرسوم والقيود في مكان واحد.</p></div><div class="mini-stats"><div><b id="statCodes">—</b><small>رمز جمركي</small></div><div><b id="statGov">—</b><small>رمز مرتبط بجهة</small></div></div></section>
+<div id="globalNotice" class="notice" hidden></div><section class="toolbar glass"><div class="searchbox"><span data-ic="search"></span><input id="q" type="search" autocomplete="off" spellcheck="false" placeholder="ابحث بالرمز الجمركي أو الوصف العربي أو الإنجليزي…" aria-label="البحث"><button id="qClear" class="icon-btn" data-ic="x" title="مسح البحث" aria-label="مسح البحث" hidden></button><kbd>/</kbd></div><div class="filters"><select id="chapterSel" aria-label="الفصل"><option value="">كل الفصول</option></select><select id="rateSel" aria-label="الرسم"><option value="">كل الرسوم</option><option value="0">0% – معفى</option><option value="5">5%</option><option value="100">100%</option><option value="special">سلع خاصة</option><option value="prohibited">محظور</option><option value="missing">غير محدد</option><option value="other">أخرى</option></select><select id="govSel" aria-label="القيود"><option value="">كل الأصناف</option><option value="linked">مرتبطة بجهة</option><option value="import">قيد استيراد</option><option value="export">قيد تصدير</option><option value="unlinked">لا يوجد سجل مطابق</option></select><select id="langSel" aria-label="لغة الوصف"><option value="both">عربي / English</option><option value="ar">العربية</option><option value="en">English</option></select><button id="resetFilters" class="icon-btn" data-ic="reset" title="إعادة تعيين البحث" aria-label="إعادة تعيين البحث"></button></div></section>
+<section class="table-card glass" aria-label="جدول التعرفة"><div class="table-top"><div><h2>جدول التعرفة</h2><small id="count" aria-live="polite">جارٍ التحميل…</small></div><div class="table-tools"><button id="expandAll" class="icon-btn" data-ic="expand" title="توسيع البنود" aria-label="توسيع البنود"></button><button id="collapseAll" class="icon-btn" data-ic="collapse" title="طي البنود" aria-label="طي البنود"></button><button id="btnLocate" class="icon-btn" data-ic="locate" title="العودة للصنف المحدد" aria-label="العودة للصنف المحدد"></button></div></div><div class="tbl-cols"><span>الرمز الجمركي</span><span class="col-ar">الوصف العربي</span><span class="col-en" dir="ltr">English description</span><span class="stack-label">الوصف / Description</span><span>الرسم</span><span>القيد</span></div><div id="tblBody" class="tbl-body" tabindex="0" aria-label="نتائج البحث"><div id="spacer"></div><div id="win" class="win"></div><div id="empty" class="empty" hidden>لا توجد نتائج مطابقة.</div></div><footer class="table-footer"><span><i class="dot"></i> بند رئيسي <i class="dot sub"></i> مستوى فرعي <i class="dot final"></i> رمز نهائي</span><span id="dataVersion">Qatar Customs Tariff</span></footer></section></main>
+<aside id="detail" class="detail glass" hidden aria-label="تفاصيل الصنف"><div class="m-head"><div class="m-title"><span data-ic="package"></span><b>تفاصيل الصنف</b></div><div class="m-btns"><button id="dCopy" class="icon-btn" data-ic="copy" title="نسخ الرمز" aria-label="نسخ الرمز"></button><button id="dShow" class="icon-btn" data-ic="table" title="إظهار في الجدول" aria-label="إظهار في الجدول"></button><button id="dCompare" class="icon-btn" data-ic="compare" title="مقارنة" aria-label="مقارنة"></button><button id="dBookmark" class="icon-btn" data-ic="bookmark" title="المفضلة" aria-label="المفضلة"></button><button id="dShare" class="icon-btn" data-ic="share" title="مشاركة" aria-label="مشاركة"></button><button id="dPrint" class="icon-btn" data-ic="printer" title="طباعة التفاصيل" aria-label="طباعة التفاصيل"></button><button id="dMax" class="icon-btn" data-ic="maximize" title="ملء الشاشة" aria-label="ملء الشاشة"></button><button id="dClose" class="icon-btn" data-ic="x" title="إغلاق" aria-label="إغلاق"></button></div></div><div id="dBody" class="m-body"></div></aside>
+<dialog id="dlgSet" class="glass modal"><div class="m-head"><div class="m-title"><span data-ic="sliders"></span><b>الإعدادات</b></div><button class="icon-btn" data-close="dlgSet" data-ic="x" title="إغلاق" aria-label="إغلاق"></button></div><div class="m-body" id="sBody"></div></dialog>
+<dialog id="dlgTools" class="glass modal"><div class="m-head"><div class="m-title" id="toolsTitle"></div><button class="icon-btn" data-close="dlgTools" data-ic="x" title="إغلاق" aria-label="إغلاق"></button></div><div class="m-body" id="toolsBody"></div></dialog>
+<dialog id="dlgAI" class="glass modal ai-modal"><div class="m-head"><div class="m-title"><span data-ic="sparkles"></span><span><b>Q-HSN AI</b><small>المساعد الذكي للتعرفة الجمركية</small></span></div><div class="m-btns"><button id="aiNew" class="icon-btn" data-ic="reset" title="محادثة جديدة" aria-label="محادثة جديدة"></button><button id="aiSettings" class="icon-btn" data-ic="sliders" title="إعدادات الذكاء الاصطناعي" aria-label="إعدادات الذكاء الاصطناعي"></button><button class="icon-btn" data-close="dlgAI" data-ic="x" title="إغلاق" aria-label="إغلاق"></button></div></div><div id="aiContext" class="ai-context"></div><div id="aiMessages" class="ai-messages" aria-live="polite"></div><form id="aiForm" class="ai-compose"><textarea id="aiInput" rows="2" placeholder="اكتب سؤالك التالي…" aria-label="السؤال"></textarea><div class="compose-actions"><label class="icon-btn" for="aiPhoto" title="إرفاق صورة" data-ic="upload"></label><input id="aiPhoto" type="file" accept="image/jpeg,image/png,image/webp" hidden><span id="aiPhotoLabel"></span><button id="aiStop" type="button" class="btn ghost" hidden>إيقاف</button><button id="aiSend" type="submit" class="btn primary" data-ic="send">إرسال</button></div><small>تُرسل الأسئلة والمرفقات إلى المزود المختار. النتائج إرشادية وليست اعتماداً جمركياً.</small></form></dialog>
+<div class="toast" id="toast" role="status"></div><noscript>يتطلب الموقع JavaScript.</noscript><script type="module" src="js/app.js?v=3.0.0"></script></body></html>
